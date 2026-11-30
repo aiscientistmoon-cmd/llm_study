@@ -42,11 +42,13 @@ print('기울기', (d2-d1)/h)
 """
 
 class Value:
-    def __init__(self, data, _children=(), _op=''):
+    def __init__(self, data, _children=(), _op='', label=''):
         self.data = data
+        self.grad = 0
         # set 함수는 중복 제거용 python 내장 함수
         self._prev = set(_children)
         self._op = _op
+        self.label = label
 
     def __repr__(self):
         return f"Value(data={self.data})"
@@ -59,10 +61,13 @@ class Value:
         out = Value(self.data * other.data, (self, other), '*')
         return out
 
-a = Value(2.0)
-b = Value(-3.0)
-c = Value(10.0)
-d = a*b + c
+a = Value(2.0, label='a')
+b = Value(-3.0, label='b')
+c = Value(10.0, label='c')
+e = a * b; e.label = 'e'
+d = e + c; d.label = 'd'
+f = Value(-2.0, label='f')
+L = d * f; L.label = 'L'
 
 print(a + b)
 print(a*b)
@@ -110,7 +115,7 @@ def draw_dot(root):
         # nodes 안에 있는 값을 하나씩 빼온 뒤 id를 부여
         uid = str(id(n))
         # for any value in the graph, create a retangular ('record') node for it
-        dot.node(name = uid, label = "{ data%.4f }" % (n.data, ), shape='record')
+        dot.node(name = uid, label = "{ %s | data%.4f | grad%.4f}" % (n.label, n.data, n.grad), shape='record')
         # 위에 부여한 id를 상자에 넣고(name), 상자 안에 .data를 넣고(label), 노드 모양은 record, 각진 박스 모양으로 그림(shape)
         if n._op:
             # 객체 중 ._op는 이 코드를 적용
@@ -137,4 +142,43 @@ def draw_dot(root):
 # a = Value(2.0) 이면 가장 첫번째 매개변수인 self에는 a가 들어가고 이후 data에 유저가 입력한 2.0이 들어가고.
 # 그리고 내부의 self.data = data 코드를 통해 최종적으로 a.data에 2.0이 저장되는 구조임을 알았다.
 
-draw_dot(d).render('graph', view=True)
+# draw_dot(d).render('graph', view=True)
+# draw_dot(L).render('graph', view=True)
+
+# 미분은 험수의 입력값이 h만큼 변할 때, 출력값이 얼마나 변하는가를 구하는 연산.
+# 자기 자신에 대해 미분을 하면 결과, 즉 기울기는 1이다.
+# ((L+h) - L) / H = 1
+
+def lol():
+
+    h = 0.001
+
+    a = Value(2.0, label='a')
+    b = Value(-3.0, label='b')
+    c = Value(10.0, label='c')
+    e = a * b; e.label = 'e'
+    d = e + c; d.label = 'd'
+    f = Value(-2.0, label='f')
+    L = d * f; L.label = 'L'
+    L1 = L.data
+
+    a = Value(2.0, label='a')
+    b = Value(-3.0, label='b')
+    c = Value(10.0, label='c')
+    e = a * b; e.label = 'e'
+    d = e + c; d.label = 'd'
+    f = Value(-2.0, label='f')
+    L = d * f; L.label = 'L'
+    L2 = L.data
+
+    print((L2-L1)/h)
+
+lol()
+
+# 국소 미분이란 한 연산에서, 그 연산의 입력이 아주 조금 변할 때, 그 연산의 출력이 얼마나 변하는지를 나타낸 미분값, 한 연산으로 범위가 한정됨
+# A가 변할 때, B가 몇 배로 변하는가, B가 변할 때 C가 몇 배로 변하는가를 알면 (A의 국소미분 × B 기울기) 계산을 통해 A가 변할 때 C가 몇 배로 변하는가를 구할 수 있다.
+# 그게 지금 배우는 역전파 과정. 우측 노드의 기울기와 좌측 노드의 국소 미분을 곱해서 좌측 노드의 기울기를 구할 수 있다. 이 과정을 통해 L를 줄이기 위해 각 노드의 값을 얼마나 수정해야 하는지 알아낼 수 있고.
+# 이게 미분 연쇄 법칙인거구나. 
+# 덧셈 노드의 미분값은 1이기 때문에 우측 노드 기울기를 그대로 가져옴. 그래서 기울기 분배기라고도 불린다.
+
+
