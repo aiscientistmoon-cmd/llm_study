@@ -7,10 +7,10 @@ def f(x):
 
 # print(f(3.0))
 
-xs = np.arange(-5, 5, 0.25)
-ys = f(xs)
+# xs = np.arange(-5, 5, 0.25)
+# ys = f(xs)
 
-plt.plot(xs, ys)
+# plt.plot(xs, ys)
 # plt.show()
 
 """
@@ -42,25 +42,63 @@ print('기울기', (d2-d1)/h)
 """
 
 class Value:
-    def __init__(self, data, _children=(), _op='', label=''):
+    def __init__(self, data, _children=(), _op='', label=''): # 매개변수에 _backward를 받지 않는 이유는 리프 노드는 역전파가 필요 없으니까 init에서 일괄적으로 선언하지 않고 연산 메서드에서 _backward를 붙임
+        # init의 매개변수는 init 메서드 내부에서만 유효하기 때문에 self.이름 = 값 형태로 객체에 저장한다. 그러면 다른 메서드 및 객체 밖에서도 사용할 수 있음
         self.data = data
-        self.grad = 0
-        # set 함수는 중복 제거용 python 내장 함수
-        self._prev = set(_children)
+        self.grad = 0.0
+        self._backward = lambda: None # lambda는 이름 없는 함수를 정의하는 예약어, 입력 없이 실행되어 None 값을 반환하는 이름 없는 함수
+        self._prev = set(_children) # set 함수는 중복 제거용 python 내장 함수
         self._op = _op
         self.label = label
 
-    def __repr__(self):
+    def __repr__(self): # Representaion = 표현
         return f"Value(data={self.data})"
 
-    def __add__(self, other):
+    def __add__(self, other): # + 기호를 만나면 무조건 __add__ 메서드가 호출, 매직 메서드(던더 메서드)
         out = Value(self.data + other.data, (self, other), '+')
+
+        def _backward():
+            self.grad = 1.0 * out.grad
+            other.grad = 1.0 * out.grad
+        out._backward = _backward # 함수 실행 시, 괄호를 붙이면 함수를 실행하고 그 결과를 대입하는 거지만, 괄호가 없으면 함수 그 자체를 대입하는 의미
         return out
 
-    def __mul__(self, other):
+    def __mul__(self, other): # * 기호를 만나면 __mul__ 메서드가 호출
         out = Value(self.data * other.data, (self, other), '*')
+
+        def _backward():
+            self.grad = other.data * out.grad
+            other.grad = self.data * out.grad
+        out._backward = _backward
         return out
 
+    def tanh(self):
+        x = self.data
+        t = (math.exp(2*x) - 1)/(math.exp(2*x) + 1) # math.exp = eˣ
+        out = Value(t, (self, ), 'tanh')
+
+        def _backward():
+            self.grad = (1- t**2) * out.grad
+        out._backward = _backward
+
+        return out
+    
+    def backward(self):
+        topo = []
+        visited = set()
+        def build_topo(v): # topo = Topological order(위상 순서)
+            if v not in visited:
+                visited.add(v)
+                for child in v._prev:
+                    build_topo(child)
+                topo.append(v) # list는 append를 사용해 요소를 추가하고, 집합은 add를 사용해 추가
+        build_topo(self)
+
+        self.grad = 1.0
+        for node in reversed(topo):
+            node._backward()
+
+"""
 a = Value(2.0, label='a')
 b = Value(-3.0, label='b')
 c = Value(10.0, label='c')
@@ -71,14 +109,16 @@ L = d * f; L.label = 'L'
 
 print(a + b)
 print(a*b)
+"""
 
 # 각 메서드는 언제 호출되는지, 따로 정의한 적이 없는데 add 메서드를 사용하면 각 덧셈이 어떻게 구현이 되는지, self 인자는 뭔지 궁금한 것도 많고 답을 들어도 잘 와닿지는 않지만, 익숙해지는 중이다.
 # 처음엔 _children이 이해가 잘 가지 않았는데 노력해보니 알 것도 같다. add 혹은 mul 메서드에서 out을 반환하면 out이 그대로 객체로 선언되면서 Value 클래스 통해 선언이 되는 듯 싶다. 
 # 그럼 self, other가 _childern 튜플에 저장이 되고 set 함수를 통해 중복이 제거되어 prev 변수에 저장이 되는 구조인가.
 # 재귀적인 그래프인 거였구나. 이제 좀 알 것 같다.
-
+"""
 print(d._prev)
 print(d._op)
+"""
 
 from graphviz import Digraph
 
@@ -173,7 +213,7 @@ def lol():
 
     print((L2-L1)/h)
 
-lol()
+# lol()
 
 # 국소 미분이란 한 연산에서, 그 연산의 입력이 아주 조금 변할 때, 그 연산의 출력이 얼마나 변하는지를 나타낸 미분값, 한 연산으로 범위가 한정됨
 # A가 변할 때, B가 몇 배로 변하는가, B가 변할 때 C가 몇 배로 변하는가를 알면 (A의 국소미분 × B 기울기) 계산을 통해 A가 변할 때 C가 몇 배로 변하는가를 구할 수 있다.
@@ -181,4 +221,51 @@ lol()
 # 이게 미분 연쇄 법칙인거구나. 
 # 덧셈 노드의 미분값은 1이기 때문에 우측 노드 기울기를 그대로 가져옴. 그래서 기울기 분배기라고도 불린다.
 
+# 멀티 레이어 퍼셉트론
+# 여러 층을 가진 인공 신경망
+# y = wx+b 같은 선형 회귀 함수가 여러 층을 이루는 형태. 선형 함수를 지난 후 활성화 함수를 통과시킨 뒤 다음 층으로 향한다.
 
+# plt.plot 첫 번째 자리는 x 좌표. np.arange(-5, 5, 0.2) 마이너스 5부터 5까지 0.2 간격으로 배열 생성. 
+# 두 번째 자리는 y 좌표. np.tanh함수를 통과시킴.  tanh는 하이퍼볼릭 탄젠트 함수. 편의상 원점 대칭 시그모이드 함수라고 생각하면 편함. 범위는 -1~1
+# plt.figure(); plt.plot(np.arange(-5, 5, 0.2), np.tanh(np.arange(-5, 5, 0.2))); plt.grid(); plt.show()
+
+# inputs x1, x2
+x1 = Value(2.0, label='x1')
+x2 = Value(0.0, label='x2')
+
+# weights w1, w2
+w1 = Value(-3.0, label='w1')
+w2 = Value(1.0, label='w2')
+
+# bias of the neuron
+b = Value(6.8813735870195432, label='b')
+x1w1 = x1*w1; x1w1.label='x1w1'
+x2w2 = x2*w2; x2w2.label='x2w2'
+x1w1x2w2 = x1w1 + x2w2; x1w1x2w2.label = 'x1w1 + x2w2'
+n = x1w1x2w2 + b; n.label = 'n'
+o = n.tanh(); o.label = 'o'
+o.grad = 1.0
+# o._backward()
+# n._backward()
+
+
+# 활성화 함수가 없으면 선형 회귀 함수가 계속 층을 거쳐봤자 결국 연산만 복잡한 선형 회귀 함수가 된다.
+# 뉴런처럼 신호가 특정 임계치를 넘어야 발화하도록 해주는 역할이다.
+# 선형회귀를 쓰는 이유. 행렬 연산이 가능하기 때문. 행렬 연산은 매우 빠르다.
+# 미분 가능하기 때문. 덕분에 역전파로 손쉽게 가중치를 업데이트 할 수 있다. 
+
+# tanh(하이퍼볼릭 탄젠트) 함수 따로 공부해야겠다. 수식이 이해가 안가네.
+# tanh의 도함수는 1 - tanh(x)²
+# 미분 가능하다는 것 -> 기울기를 알 수 있다 
+# -> 어느 방향으로 얼마나 수정해야 손실을 줄일지 알 수 있다
+# -> 손실을 줄인다 -> 파라미터를 최적화하며 학습한다
+
+# DAG(Directed Acyclic Graph, 방향성 비순환 그래프)
+# 방향이 있는 간선으로 노드들을 연결하되, 순환이 없는 그래프 구조
+# 쉽게 말해 시작점에서 끝으로 향하는 일방통행 길
+# 신경망이 DAG 구조가 아니면 역전파 과정이 무한 루프에 빠진다.
+
+o.backward()
+draw_dot(o).render('graph',view=True)
+
+# list는 순서가 있고 중복 허용이 가능하고, set은 순서가 없고 중복 허용이 불가하다.
