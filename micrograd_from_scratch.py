@@ -58,8 +58,8 @@ class Value:
         out = Value(self.data + other.data, (self, other), '+')
 
         def _backward():
-            self.grad = 1.0 * out.grad
-            other.grad = 1.0 * out.grad
+            self.grad += 1.0 * out.grad
+            other.grad += 1.0 * out.grad
         out._backward = _backward # 함수 실행 시, 괄호를 붙이면 함수를 실행하고 그 결과를 대입하는 거지만, 괄호가 없으면 함수 그 자체를 대입하는 의미
         return out
 
@@ -67,8 +67,8 @@ class Value:
         out = Value(self.data * other.data, (self, other), '*')
 
         def _backward():
-            self.grad = other.data * out.grad
-            other.grad = self.data * out.grad
+            self.grad += other.data * out.grad
+            other.grad += self.data * out.grad
         out._backward = _backward
         return out
 
@@ -78,7 +78,7 @@ class Value:
         out = Value(t, (self, ), 'tanh')
 
         def _backward():
-            self.grad = (1- t**2) * out.grad
+            self.grad += (1- t**2) * out.grad
         out._backward = _backward
 
         return out
@@ -269,3 +269,11 @@ o.backward()
 draw_dot(o).render('graph',view=True)
 
 # list는 순서가 있고 중복 허용이 가능하고, set은 순서가 없고 중복 허용이 불가하다.
+
+# a = Value(-2, label = 'a')
+# b = Value(3, label = 'b')
+# d = a + b; d.label = 'd'
+# e = a * b; e.label = 'e'
+# f = d * e; f.label = 'f'
+# f.backward()
+# draw_dot(f).render('graph', view=True)
