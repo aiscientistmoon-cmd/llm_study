@@ -55,6 +55,7 @@ class Value:
         return f"Value(data={self.data})"
 
     def __add__(self, other): # + 기호를 만나면 무조건 __add__ 메서드가 호출, 매직 메서드(던더 메서드)
+        other = other if isinstance(other, Value) else Value(other) # isinstance(확인할 대상, 자료형 또는 클래스), other이 Value일 경우 참 반환, 아닐 경우 Value(other) 선언 
         out = Value(self.data + other.data, (self, other), '+')
 
         def _backward():
@@ -64,6 +65,7 @@ class Value:
         return out
 
     def __mul__(self, other): # * 기호를 만나면 __mul__ 메서드가 호출
+        other = other if isinstance(other, Value) else Value(other)
         out = Value(self.data * other.data, (self, other), '*')
 
         def _backward():
@@ -72,9 +74,32 @@ class Value:
         out._backward = _backward
         return out
 
+    def __pow__(self, other): # power = 거듭제곱
+        assert isinstance(other, (int, float)), "only supporting int/float powers for now"
+        out = Value(self.data**other, (self, ), f'**{other}')
+        
+        def _backward():
+            self.grad += (other * self.data**(other-1)) * out.grad
+        out._backward = _backward
+
+        return out
+
+    def __rmul__(self, other): # 2 * a 연산을 한다고 가정하면 2는 int고 a는 Value라서 타입 에러가 난다, 고로 a * 2로 연산 순서를 바꿔 재호출함
+        return self * other  # 파이썬은 연산 시 항상 좌측 피연산자의 매직 메서드를 호출한다
+
+    def __truediv__(self, other): # True Divsion = 진정한 나눗셈(소수점까지 계산) __floordiv__라고 소수점 버리고 몫만 구하는 나눗셈도 있음  
+        # a / b 를 다르게 표현하면 a * b**-1, a * b⁻¹ 가 된다  
+        return self * other**-1 
+
+    def __neg__(self):  # 덧셈을 뺄셈으로 전환, -1을 곱해줌
+        return self * -1
+
+    def __sub__(self, other):
+        return self + (-other)
+
     def tanh(self):
         x = self.data
-        t = (math.exp(2*x) - 1)/(math.exp(2*x) + 1) # math.exp = eˣ
+        t = (math.exp(2*x) - 1)/(math.exp(2*x) + 1) # math.exp = eˣ, exponential = 지수함수
         out = Value(t, (self, ), 'tanh')
 
         def _backward():
@@ -82,7 +107,17 @@ class Value:
         out._backward = _backward
 
         return out
-    
+
+    def exp(self):
+        x = self.data
+        out = Value(math.exp(x), (self, ), 'exp') # (self)로 넘기면 일반 괄호로 인식 (self, )로 넘겨줘야 원소가 하나인 튜플로 인식함, 튜플은 수정이 불가능한 리스트
+
+        def _backward():
+            self.grad += out.data * out.grad # 자연상수 e의 거듭제곱은 미분해도 결과가 같다.
+        out._backward = _backward
+
+        return out
+
     def backward(self):
         topo = []
         visited = set()
@@ -247,7 +282,9 @@ o = n.tanh(); o.label = 'o'
 o.grad = 1.0
 # o._backward()
 # n._backward()
-
+e = (2*n).exp()
+o = (e - 1) / (e + 1)
+o.label = 'o'
 
 # 활성화 함수가 없으면 선형 회귀 함수가 계속 층을 거쳐봤자 결국 연산만 복잡한 선형 회귀 함수가 된다.
 # 뉴런처럼 신호가 특정 임계치를 넘어야 발화하도록 해주는 역할이다.
@@ -277,3 +314,36 @@ draw_dot(o).render('graph',view=True)
 # f = d * e; f.label = 'f'
 # f.backward()
 # draw_dot(f).render('graph', view=True)
+
+# a = Value(2.0)
+# b = Value(4.0)
+# print(a / b) 
+
+import torch
+
+# micrograd는 스칼라이기 때문에, 단일 숫자를 입력하면 됐지만, pytorch는 텐서를 사용하기 때문에 배열 형태로 써야 한다
+# double() 함수는 데이터 타입을 64비트 부동소수점으로 바꾸는 함수이다 pytorch는 기본적으로 메모리 효율을 위해 32비트를 사용
+# item() 함수는 pytorch, Numpy 배열 전용 메서드로 원소가 하나인 텐서나 Numpy 배열을 int, float으로 꺼낼 때 사용
+# requires_grad = True 를 하는 이유는 성능을 위해 기본적으로 일반 텐서의 기울기를 계산하지 않기 때문.
+x1 = torch.Tensor([2.0]).double(); x1.requires_grad = True
+x2 = torch.Tensor([0.0]).double(); x2.requires_grad = True
+w1 = torch.Tensor([-3.0]).double(); w1.requires_grad = True
+w2 = torch.Tensor([1.0]).double(); w2.requires_grad = True
+b = torch.Tensor([6.8813735870195432]).double(); b.requires_grad = True
+n = x1*w1 + x2*w2 + b
+o = torch.tanh(n)
+
+print(o.data.item())
+o.backward()
+
+print('----')
+print('x2', x2.grad)
+print('w2', w2.grad)
+print('x1', x1.grad)
+print('w1', w1.grad)
+
+class Neuron:
+    
+    def __init__(self, nin):
+        self.w = [Value(random.uniform(-1, 1) for _ in range(nin))]
+        self.b = Value(random.uniform(-1, 1))
