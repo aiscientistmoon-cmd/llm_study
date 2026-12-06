@@ -303,7 +303,7 @@ o.label = 'o'
 # 신경망이 DAG 구조가 아니면 역전파 과정이 무한 루프에 빠진다.
 
 o.backward()
-draw_dot(o).render('graph',view=True)
+# draw_dot(o).render('graph',view=True)
 
 # list는 순서가 있고 중복 허용이 가능하고, set은 순서가 없고 중복 허용이 불가하다.
 
@@ -336,14 +336,39 @@ o = torch.tanh(n)
 print(o.data.item())
 o.backward()
 
-print('----')
-print('x2', x2.grad)
-print('w2', w2.grad)
-print('x1', x1.grad)
-print('w1', w1.grad)
+# print('----')
+# print('x2', x2.grad)
+# print('w2', w2.grad)
+# print('x1', x1.grad)
+# print('w1', w1.grad)
+
+import random
 
 class Neuron:
     
-    def __init__(self, nin):
-        self.w = [Value(random.uniform(-1, 1) for _ in range(nin))]
+    def __init__(self, nin): # nin = number of inputs의 약자 입력값의 갯수
+        self.w = [Value(random.uniform(-1, 1)) for _ in range(nin)]
         self.b = Value(random.uniform(-1, 1))
+
+    def __call__(self, x):
+        # w × x + b
+        # act = sum(wi*xi for wi, xi in zip(self.w, x)) + self.b # for문 표현식은 제너레이터 표현식 기능 차이는 없고 한 줄로 간결하게 표현하기 위함
+        act = sum((wi*xi for wi, xi in zip(self.w, x)), self.b) # 내적 후 self.b를 더하는 게 아니라 초기값을 self.b로 하기
+        # zip() 함수는 여러 개의 이터러블(리스트, 튜플 등)을 받아서 같은 위치에 있는 원소끼리 짝지어 튜플로 묶어주는 내장 함수이다.
+        # w 텐서와 x 텐서의 같은 위치에 있는 원소끼리 xi, wi 로 뽑아서 곱해준 다음 다 더하고 마지막으로 편향까지 더해주는 식
+        out = act.tanh()
+        return out
+
+class Layer:
+
+    def __init__(self, nin, nout):
+        self.neurons = [Neuron(nin) for _ in range(nout)] # 리스트 컴프리헨션 문법으로 형태는 [표현식 for 변수 in 이터러블] 이렇다.
+
+    def __call__(self, x):
+        outs = [n(x) for n in self.nurons] 
+        return outs
+
+
+x = [2.0, 3.0]
+n = Neuron(2)
+print(n(x))
