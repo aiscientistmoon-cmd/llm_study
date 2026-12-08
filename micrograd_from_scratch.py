@@ -84,6 +84,9 @@ class Value:
 
         return out
 
+    def __radd__(self, other):
+        return self + other 
+    
     def __rmul__(self, other): # 2 * a 연산을 한다고 가정하면 2는 int고 a는 Value라서 타입 에러가 난다, 고로 a * 2로 연산 순서를 바꿔 재호출함
         return self * other  # 파이썬은 연산 시 항상 좌측 피연산자의 매직 메서드를 호출한다
 
@@ -359,16 +362,78 @@ class Neuron:
         out = act.tanh()
         return out
 
+    def parameters(self):
+        return self.w + [self.b] 
+
 class Layer:
 
     def __init__(self, nin, nout):
         self.neurons = [Neuron(nin) for _ in range(nout)] # 리스트 컴프리헨션 문법으로 형태는 [표현식 for 변수 in 이터러블] 이렇다.
 
+    def __call__(self, x): # __call__ 던더 메서드는 함수처럼 호출 가능, 객체(인자) = 객체.__call__(인자)
+        outs = [n(x) for n in self.neurons] 
+        return outs[0] if len(outs) == 1 else outs # 삼항 연산자 : 3개의 항을 취해 조건에 따라 두 개의 값 중 하나를 선택하는 연산자
+        # 참일 때 값 if 조건식 else 거짓일 때 값
+
+    def parameters(self):
+        return [p for neuron in self.neurons for p in neuron.parameters()]
+        # params = []
+        # for neuron in self. neurons:
+        #     ps = neuron.parameters()
+        #     params.extend(ps)
+        # return params
+
+class MLP:  # Multi-Layer Perceptron 여러 개의 층을 쌓아 만든 신경망
+
+    def __init__(self, nin, nouts):
+        sz = [nin] + nouts  # sz는 size의 약자, nouts는 number of outputs의 약자
+        self.layers = [Layer(sz[i], sz[i + 1]) for i in range(len(nouts))]
+
     def __call__(self, x):
-        outs = [n(x) for n in self.nurons] 
-        return outs
+        for layer in self.layers:
+            x = layer(x)
+        return x
 
+    def parameters(self):
+        return [p for layer in self.layers for p in layer.parameters()]
+    
+# init과 call
+# 클래스 정의 직후: 클래스(설계도)만 존재하며, 인스턴스 객체는 아직 생성되지 않는다.
+# 클래스 호출: MLP(...)처럼 클래스를 호출하면 인스턴스 객체가 생성되고, __init__ 메서드가 실행되어 객체의 속성을 초기화한다.
+# 객체 호출: 생성된 객체를 n(x)처럼 함수 형태로 호출하면 __call__ 메서드가 실행된다.
+# __new__ 라는 던더 메서드의 존재 여부도 알아두자
 
-x = [2.0, 3.0]
-n = Neuron(2)
+x = [2.0, 3.0, -1.0]
+n = MLP(3, [4, 4, 1])
 print(n(x))
+print(len(n.parameters()))
+# draw_dot(n(x)).render('graph',view = True)
+
+# x의 복수형 xs, y의 복수형 ys
+xs = [
+    [2.0, 3.0, -1.0],
+    [3.0, -1.0, 0.5],
+    [0.5, 1.0, 1.0],
+    [1.0, 1.0, -1.0]
+]
+ys = [1.0, -1.0, -1.0, 1.0] # desired 
+
+# draw_dot(loss).render("graph", view = True)
+# n.layers[0].neurons[0].w[0].grad
+
+for k in range(20):
+    # 순전파 Forward pass
+    ypred = [n(x) for x in xs] # ypred는 모델의 예측값
+    loss = sum((yout - ygt)**2 for ygt, yout in zip(ys, ypred))
+
+    # 역전파 backpropagation
+    for p in n.parameters():
+        p.grad = 0.0
+    loss.backward()
+
+
+    # 업데이트 update
+    for p in n.parameters():
+        p.data += -0.05 * p.grad
+
+    print(k, loss.data)
