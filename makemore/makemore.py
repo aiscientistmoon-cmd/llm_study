@@ -96,7 +96,7 @@ print("2: ", test2)
 # ix = torch.multinomial(p, num_samples=1, replacement=True, generator=g).item() # ix = index
 # print(itos[ix])
 
-P = N.float()
+P = (N+1).float()
 P = P / P.sum(1, keepdim=True) # 0은 행 번호를 바꿔가며 더함 즉 세로로 더함, 1은 열 번호를 바꿔가며 더함 즉 가로로 더함
 g = torch.Generator().manual_seed(2147483647)
 
@@ -112,8 +112,11 @@ for i in range(10):
         out.append(itos[ix])
         if ix == 0:
             break
-    print(''.join(out))
+    #print(''.join(out))
 
+# log(a+b+c) = log(a) + log(b) + log(c)
+log_likelihood = 0.0
+n = 0
 for w in words[:3]:
     chs = ['.'] + list(w) + ['.']
     for ch1, ch2 in zip(chs, chs[1:]):
@@ -121,6 +124,72 @@ for w in words[:3]:
         ix2 = stoi[ch2]
         prob = P[ix1, ix2]
         logprob = torch.log(prob)
-        print(f'{ch1}{ch2}: {prob:.4f} {logprob:.4f}')
+        log_likelihood += logprob
+        n += 1
+        #print(f'{ch1}{ch2}: {prob:.4f} {logprob:.4f}')
 
-# log(a+b+c) = log(a) + log(b) + log(c)
+#print(f'{log_likelihood=}')
+nll = -log_likelihood
+#print(f'{nll=}')
+#print(f'{nll/n}')
+
+xs, ys = [], []
+
+for w in words:
+    chs = ['.'] + list(w) + ['.']
+    for ch1, ch2 in zip(chs, chs[1:]):
+        ix1 = stoi[ch1]
+        ix2 = stoi[ch2]
+        xs.append(ix1)
+        ys.append(ix2)
+
+xs = torch.tensor(xs)
+yx = torch.tensor(ys)
+num = xs.nelement()
+print('number of examples: ', num)
+
+import torch.nn.functional as F
+
+# 네트워크 초기화
+g = torch.Generator().manual_seed(2147483647)
+W = torch.randn((27, 27), generator=g, requires_grad = True)
+
+# 기울기 감소
+for k in range(100):
+    # 순전파
+    xenc = F.one_hot(xs, num_classes=27).float() # xenc = x encoded의 약자 xs = [ 0,  5, 13, 13,  1 ] -> 5 x 27 행렬 생성
+    logits = xenc @ W # @는 행렬 곱셈을 수행하는 연산자
+    counts = logits.exp()
+    probs = counts / counts.sum(1, keepdims=True)
+    # print(probs, probs.shape)
+    # print(probs[0, 5], probs[1, 13], probs[2, 13], probs[3, 1], probs[4, 0])
+    loss = -probs[torch.arange(num), ys].log().mean() + 0.01*(W**2).mean() # L2 정규화, 0.01*(W**2).mean()
+    print(loss.item())
+
+    # 역전파
+    W.grad = None # 기울기를 0으로 설정하는 방법
+    loss.backward()
+    print(W.grad)
+    W.data += -0.1 * W.grad
+
+# 샘플링
+for i in range(5):
+
+    out = []
+    ix = 0
+    while True:
+
+        # Before
+        # p = P[ix]
+
+        # Now
+        xenc = F.one_hot(torch.tensor([ix]), num_classes=27).float()
+        logits = xenc @ W 
+        count = logits.exp()
+        P = counts / counts.sum(1, keepdims=True)
+
+        ix = torch.multinomial(p, num_samples=1, replacement=True, generator=g).item()
+        out.append(itos[ix])
+        if ix == 0:
+            break
+    print(''.join(out))
