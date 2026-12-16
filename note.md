@@ -420,4 +420,92 @@ Leaky Abstraction(누수 있는 추상화) = 내부 원리가 밖으로 유출�
 역전파를 할 때, 연쇄 법칙에 의해 미분값(기울기)들이 뒤에서 앞으로 계속 곱해지는데 그 값들이 1보다 크면 기울기 폭발(Gradient Exploding)이 발생한다
 
 이상치 데이터(Outlier data) = 일반적인 데이터에서 크게 벗어난 특이한 데이터
-%10s 
+
+figure = 그림, 도표 
+plot = 도표
+
+figure로 빈 도화지를 만든 뒤, plot로 그래프를 그리고 legend로 범례를 표시
+
+isinstance(객체, 클래스): 특정 객체가 특정 클래스의 인스턴스인지 확인 후 Boolean 반환
+Boolean(불리언)은 참과 거짓 두 가지 값만 가지는 논리형 데이터 타입
+
+example
+
+if isinstance(layer, Tanh): => layer 객체가 Tanh 클래스의 인스턴스면 True 반환, if문 시작 아니면 False 반환, if문 시작 X
+
+
+Activation Distribution(활성화 분포): 활성화 함수를 통과한 출력값 분포를 말함
+
+파이썬 형식 지정자
+%d 정수(integer)
+%s 문자열(string)
+%10s 최소 10칸을 확보한 문자열 -> 공백을 넣어서라도 너비를 10칸으로 맞춘다
+%+.2f 부호를 표시하고 소수점 둘째 자리까지 출력
+%.2f 소수점 둘째 자리까지 출력
+%2.f 소수점 없이 실수 출력, 2칸 확보
+%% %문자 자체 출력
+
+example
+
+'문자열 %d %s %.2f' % (값1, 값2, 값3)
+
+name = '문건'
+age = 23
+print('Name: %s, Age: %d' % (name, age))
+
+layer.__class__.__name__ 이란?
+__class__는 클래스를 선언할 때, 개발자가 따로 정의하지 않아도 자체적으로 생성되는 속성(메서드 아님), 객체가 어떤 메서드로 생성되었는지 알려줌
+__name__은 그 객체의 이름을 반환하는 속성
+
+접근 과정
+
+1. layer : 인스턴스 객체
+2. layer.__class__ : 해당 객체의 클래스
+3. layer.__class__.__name__ : 해당 클래스의 이름을 문자열로 반환
+
+layer = Tanh()
+layer.__class__.__name__  # 'Tanh'
+
+(t.abs() > 0.97).float().mean()*100
+t의 절대값이 0.97을 넘으면 True를 반환, 안 넘으면 False를 반환
+.float()를 통해 그 반환값을 실수로 변환, 1.0 혹은 0.0
+그럼 결과는 대략 [1.0, 0.0, 1.0, 1.0 ....] 이런식
+그 결과의 평균을 구한 뒤 100을 곱함
+결과적으로 출력값의 절대값이 0.97을 초과하는 비율을 구하는 코드
+
+cmp = compare(비교하다)
+excat = 정확한
+approximate = 대략적인, 근사값
+
+f-string 문법
+
+{변수명:출력형식}
+{s:15s} 변수를 문자열 형식으로 출력하되 15칸 확보
+{str(ex):5s} ex를 문자열로 변환 후 문자열 형식으로 출력하되 5칸 확보
+
+torch.all() 텐서 안의 모든 원소가 조건을 만족하면 True, 아니면 False를 반환
+torch.allclose() 두 텐서가 아주 근소한 차이, 즉 사실상 같은 값인지 아닌지 비교 후 True, Fasle 반환
+
+입력층: 문자 인덱스(정수) -> 임베딩 조회(C) -> 벡터 펼치기(view) -> 
+히든층: 선형(W1, b1) -> 배치 정규화(표준화(평균 빼고 표준편차 나누기) -> 스케일과 시프트(bngain, bnbias)) -> 활성화 함수(tanh) -> 
+출력층: 선형(W2, b2) -> 로짓(logits) -> SoftMax(지수화(exp) -> 정규화(합으로 나누기)) -> 확률(probs)
+
+
+ix = torch.randint(0, Xtr.shape[0], (batch_size,), generator=g)
+torch.randint(low, high, size) 
+Xtr.shape[0]은 행의 갯수를 가리킴, Xtr.shape[1]은 열의 갯수
+따라서 0부터 Xtr의 행의 갯수까지 batch_size만큼 정수를 뽑아오겠다는 의미
+(batch_size,) 형태로 괄호를 씌운 뒤 가져오는 이유는 요소가 1개짜리 튜플로 인식하도록 만들기 위함, 그대로 batch_size를 넣으면 정수로 인식해서 타입 에러가 발생
+
+emb = C[Xb]
+
+C:   (27, 10)     글자 27개, 각각 10차원 벡터
+Xb:  (32, 3)      샘플 32개, 각각 이전 글자 3개의 번호
+emb: (32, 3, 10)  샘플 32개, 3개의 글자 번호가 각각 사전 C를 거쳐 10차원 임베딩 벡터로 바뀐 상태
+
+bnmeani = 평균
+bndiif = 평균 빼기
+bnvar = 분산
+bnraw = 표준편차로 나누기
+hpreact = 늘리고 옮기기(스케일, 시프트)
+

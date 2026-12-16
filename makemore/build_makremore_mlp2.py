@@ -301,11 +301,11 @@ for i, layer in enumerate(layers[:-1]):
         t = layer.out
         print('layer %d (%10s): mean %+.2f, std %.2f, saturated: %2.f%%' % (i, layer.__class__.__name__, t.mean(), t.std(), (t.abs() > 0.97).float().mean()*100))
         hy, hx = torch.histogram(t, density=True)
-        plt.plot(hx[:-1].detach(), hy.deatch())
+        plt.plot(hx[:-1].detach(), hy.detach())
         legends.append(f'layer {i} ({layer.__class__.__name__})')
 plt.legend(legends)
 plt.title('activation distribution')
-
+    
 plt.figure(figsize=(20, 4))
 legends = []
 for i, layer in enumerate(layers[:-1]):
@@ -313,7 +313,7 @@ for i, layer in enumerate(layers[:-1]):
         t = layer.out.grad
         print('layer %d (%10s): mean %+.2f, std %.2f, saturated: %2.f%%' % (i, layer.__class__.__name__, t.mean(), t.std(), (t.abs() > 0.97).float().mean()*100))
         hy, hx = torch.histogram(t, density=True)
-        plt.plot(hx[:-1].detach(), hy.deatch())
+        plt.plot(hx[:-1].detach(), hy.detach())
         legends.append(f'layer {i} ({layer.__class__.__name__})')
 plt.legend(legends)
 plt.title('gradient distribution')
@@ -329,3 +329,12 @@ for i,p in enumerate(parameters):
         legends.append(f'{i} {tuple(p.shape)}')
 plt.legend(legends)
 plt.title('weights gradient distribution')
+
+plt.figure(figsize=(20, 4))
+legends = []
+for i,p in enumerate(parameters):
+    if p.ndim == 2:
+        plt.plot([ud[j][i] for j in range(len(ud))])
+        legends.append('param %d' % i)
+plt.plot([0, len(ud)], [-3, -3], 'k')
+plt.legend(legends)
