@@ -129,6 +129,30 @@ dnorm_logits = counts * dcounts
 dlogits = dnorm_logits.clone()
 dlogit_maxes = (-dnorm_logits).sum(1, keepdim=True)
 dlogits += F.one_hot(logits.max(1).indices, num_classes=logits.shape[1] * dlogit_maxes)
+dh = dlogits * W2.T
+dW2 = h.T * dlogits 
+db2 = dlogits.sum(0)
+dhpreact = (1.0 - h**2) * dh
+dbngain = (bnraw * dhpreact).sum(0, keepdim=True)
+dbnraw = bngain * dhpreact
+dbnbias = dhpreact.sum(0, keepdim=True)
+dbndiff = bnvar_inv * dbnraw
+dbnvar_inv = (bndiff * dbnraw).sum(0, keepdim=True)
+dbnvar = (-0.5 * (bnvar + 1e-5)**-1.5) * dbnvar_inv
+dbndiff2 = (1.0/(n-1))*torch.ones_like(bndiff2) * dbnvar
+dbndiff += (2*bndiff) * dbndiff2
+dhprebn = dbndiff.clone()
+dbnmeani = (-1.0 * dbndiff).sum(0, keepdim=True)
+dhprebn += (1.0/n) * torch.ones_like(hprebn) * dbnmeani
+dembcat = dhprebn @ W1.T
+dW1 = embcat.T @ dhprebn
+db1 = dhprebn.sum(0)
+demb = dembcat.view(emb.shape)
+dC = torch.zeros_like(C)
+for k in range(Xb.shape[0]):
+   for j in range(Xb.shape[1]):
+      ix = Xb[k, j]
+      dC[ix] += demb[k,j]
 # cmp('logprobs', dlogprobs, logprobs)
 # cmp('probs', dprobs, probs)
 # cmp('counts_sum_inv', dcounts_sum_inv, counts_sum_inv)
@@ -178,11 +202,9 @@ print(loss_fast.item(), 'diff:', (loss_fast - loss).item())
 
 # backward pass
 
-# -----------------
-# YOUR CODE HERE :)
-dlogits = None # TODO. my solution is 3 lines
-# -----------------
-
+dlogits = F.softmax(logits, 1)
+dlogits[range(n), Yb] -= 1
+dlogits /= n
 #cmp('logits', dlogits, logits) # I can only get approximate to be true, my maxdiff is 6e-9
 
 # Exercise 3: backprop through batchnorm but all in one go
