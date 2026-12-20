@@ -243,10 +243,7 @@ print('max diff:', (hpreact_fast - hpreact).abs().max())
 # calculate dhprebn given dhpreact (i.e. backprop through the batchnorm)
 # (you'll also need to use some of the variables from the forward pass up above)
 
-# -----------------
-# YOUR CODE HERE :)
-dhprebn = None # TODO. my solution is 1 (long) line
-# -----------------
+dhprebn = bngain*bnvar_inv/n *  (n*dhpreact - dhpreact.sum(0) - n / (n - 1) * bnraw * (dhpreact * bnraw).sum(0))
 
 cmp('hprebn', dhprebn, hprebn) # I can only get approximate to be true, my maxdiff is 9e-10
 

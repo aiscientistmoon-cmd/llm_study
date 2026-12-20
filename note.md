@@ -329,7 +329,12 @@ L2 Regularization = 모델이 학습 데이터에만 맞춰지지 않게(과적�
 
 텐서 모양을 바꾸는 3가지 함수 cat, unbind + cat, view
 
-크로스 엔트로피(Cross-Entropy) = 두 확률 분포의 차이를 재는 지표 softmax + NLL = Cross-Entropy
+교차 엔트로피(Cross-Entropy) = 실제 확률 분포(p)와 추정 확률 분포(q)가 얼마나 다른지 재는 지표 softmax + NLL = Cross-Entropy
+어떤 사건이 일어날 확률이 낮을수록 그 사건이 일어났을 때 얻는 정보량(놀라움)은 커진다.
+내일 해가 뜬다 -> 너무 당연함, 내일 눈이 온다 -> 상대적으로는 덜 당연함, 더 신기함
+
+엔트로피(Entropy) = 여러 사건이 각자의 확률로 일어날 때(상호 배타적일 때), 평균적으로 얼마나 불확실한지를 계산한 값이 엔트로피
+결과가 뻔하면 엔트로피는 0이 되고, 불확실할수록 엔트로피는 커진다
 
 counts = logits.exp()
 prob = counts /counts.sum(1, keepdims=True)
@@ -591,3 +596,16 @@ b.t 값 자체가 a의 국소미분값이다
 
 순전파의 합산(sum) -> 역전파의 복제(broadcast)
 순전파의 복제(broadcast) -> 역전파의 합산(sum)
+
+with torch.no_grad():
+    layers[-1].weight *= 0.1
+
+기울기 추적이 켜진 상태에서는 가중치 값을 마음대로 고칠 수 없도록 막아놓았다, 고로 추적을 끄고
+가중치 값을 수정하는 것
+카이밍 초기화를 해주더라도, SoftMax 과정에서 지수화를 해주면, 출력 간 편차가 매우 커진다
+때문에 초기값의 오차를 줄여주기 위해 0.1 같은 숫자를 곱해줘서 전체적으로 평평하게 눌러준다
+
+torch.manual_seed(42)
+제너레이터 g 사용할 필요 없이 훨씬 간편함
+
+Consecutive = 연속된
