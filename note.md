@@ -617,10 +617,35 @@ Consecutive = 연속된
 서브워드 단위(Sub-word level): 단어와 글자 중간 크기인 의미 있는 글자 조각으로 쪼개기
 
 서브 워드 대표 알고리즘
-BPE(Byte Pair Encoding): 가장 자주 붙어 나오는 글자 쌍을 순서대로 합치는 방식
+BPE(Byte Pair Encoding): 가장 자주 붙어 나오는 글자 쌍을 순서대로 합치는 방식 - Tiktoken
 WordPiece (워드피스): BPE와 비슷하지만, 단순히 빈도수가 아니라 합쳤을 때 문장 전체의 확률(가능도)이 가장 높아지는 쌍을 선택하는 방식
 Unigram (유니그램): BPE와 반대로, 아주 큰 단어 사전에서 시작해 덜 중요한 조각들을 하나씩 지워나가며 최적의 사전을 남기는 방식
 
 어휘 사전이 너무 크면 임베딩 테이블이 비대해져서 계산 속도가 느려지기 때문에 자주 쓰이는, 중요한 조각들 위주로 사전에 남기며 최악의 경우, 글자 단위로 사전에 넣기 때문에
 사전에는 모든 글자가 다 들어간다 
 워드피스와 유니그램의 차이는 탑다운 바텀업 같은 순서 차이
+
+콜론(:)이 있으면 범위(슬라이싱)라서 끝 번호 미만까지 자르고, 콜론(:)이 없이 숫자만 있으면 단일 지정이라서 그 번호 칸을 가져온다
+
+import torch.nn.functional as F
+from torch.nn import functional as F
+
+as F를 통해 사실상 두 구문은 같다, as F가 없다고 가정하면 위의 경우는
+
+torch.nn.functional.softmax() 처럼 길게 써야 하고 아래의 경우는
+functional.softmax() 로 더 간결하게 사용 가능하다
+
+super().__init__() 부모 클래스에서 정의한 초기화 메서드를 호출하는 코드
+기본적으로 자식 클래스에 __init__이 없으면 부모의 __init__이 자동 사용됨, 근데
+자식 클래스에 __init__이 있다면 자동 사용이 안되는데(오버라이딩) 이럴 때 부모 클래스의 초기화 메서드를 호출하고 싶다면 super().__init__() 이 구문을 사용하면 됨
+
+cuda(Compute Unified Device Architecture) = NVIDIA가 개발한 GPU 병렬 컴퓨팅 플랫폼이자 프로그래밍 모델, GPU를 제어하는 소프트웨어
+
+eval(Evaluation) = 평가
+iters(Iterations) = 반복 횟수
+
+하삼각 행렬(Lower Triangular Matrix) = 좌상단에서 우하단으로 내려오는 대각선 밑 그 아래 영역에만 숫자(정보)가 있고 그 외에는 전부 0으로 채워진 행렬
+torch.tril(torch.ones(3, 3))
+
+a = a / torch.sum(a, 1, keepdim=True) 
+각 행의 총합이 1이 되도록 해줘야 이전의 각 요소들에게 공평하게 관심을 쏟을 수 있음 이후 유사도에 따라 가중치를 다르게 주는게 셀프 어텐션(self-attention)
